@@ -1,0 +1,66 @@
+# ansible-playbook setup_git_ssh.yml -e "ssh_email=YourEmail@domain.com" -K
+- name: Configurar Git com autenticação SSH para GitHub
+  hosts: localhost
+  connection: local
+
+  vars_prompt:
+    - name: ssh_email
+      prompt: "Digite o e-mail para a chave SSH"
+      private: no
+
+  vars:
+    ssh_key_path: "{{ ansible_env.HOME }}/.ssh/id_ed25519"
+
+  tasks:
+    - name: Instalar pacotes necessários
+      become: yes
+      apt:
+        name:
+          - git
+          - openssh-client
+        state: present
+        update_cache: yes
+
+    - name: Criar diretório .ssh
+      file:
+        path: "{{ ansible_env.HOME }}/.ssh"
+        state: directory
+        mode: "0700"
+
+    - name: Gerar chave SSH (idempotente)
+      openssh_keypair:
+        path: "{{ ssh_key_path }}"
+        type: ed25519
+        comment: "{{ ssh_email }}"
+        force: no
+        mode: "0600"
+
+    - name: Criar ~/.ssh/config
+      blockinfile:
+        path: "{{ ansible_env.HOME }}/.ssh/config"
+        mode: "0600"
+        create: yes
+        content: |
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile {{ ssh_key_path }}
+            IdentitiesOnly yes
+
+    - name: Configurar Git para usar SSH automaticamente
+      git_config:
+        name: url.ssh://git@github.com/.insteadOf
+        value: https://github.com/
+        scope: global
+
+    - name: Ler chave pública
+      slurp:
+        src: "{{ ssh_key_path }}.pub"
+      register: pubkey
+
+    - name: Exibir chave pública
+      debug:
+        msg: |
+          Adicione esta chave em https://github.com/settings/ssh/new
+          ---
+          {{ (pubkey.content | b64decode).strip() }}
