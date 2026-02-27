@@ -7,9 +7,11 @@
     - name: ssh_email
       prompt: "Digite o e-mail para a chave SSH"
       private: no
-
+    - name: account
+      prompt: "Digite o nome do ambiente para a chave SSH"
+      private: no
   vars:
-    ssh_key_path: "{{ ansible_env.HOME }}/.ssh/id_ed25519"
+    ssh_key_path: "{{ ansible_env.HOME }}/.ssh/id_ed25519_{{ account }}"
 
   tasks:
     - name: Instalar pacotes necessários
@@ -41,7 +43,7 @@
         mode: "0600"
         create: yes
         content: |
-          Host github.com
+          Host github-{{ account }}
             HostName github.com
             User git
             IdentityFile {{ ssh_key_path }}
